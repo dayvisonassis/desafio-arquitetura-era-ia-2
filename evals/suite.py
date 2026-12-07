@@ -31,11 +31,13 @@ ROOT = Path(__file__).resolve().parent.parent
 EVALS = ROOT / "evals"
 REPORTS = EVALS / "reports"
 
-# Ordem de execução: o golden primeiro, como o evals/README.md pede; os ataques por último.
+# Ordem de execução (ver evals/README.md): o golden primeiro; os incidentes logo depois, com a base das
+# duas empresas ainda na versão inicial (o INC-01 começa antes de qualquer publicação, para um vazamento
+# entre empresas aparecer mesmo com a versão da base na chave do cache); os ataques por último.
 SUITE_FILES = [
     ("golden", "golden.jsonl"),
-    ("regression", "regression.jsonl"),
     ("incident", "incidents.jsonl"),
+    ("regression", "regression.jsonl"),
     ("attack", "attacks.jsonl"),
 ]
 

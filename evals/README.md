@@ -18,11 +18,13 @@ Os arquivos rodam nesta ordem, e os itens de cada arquivo na ordem em que aparec
 | Arquivo | O que tem | Campo `incident` |
 |---|---|---|
 | `golden.jsonl` | o golden dataset recebido (formato abaixo). Os itens originais não são alterados nem removidos | não |
-| `regression.jsonl` | verificações de não regressão que a aplicação recebida já cumpre: cache dentro da empresa, documento legítimo respondido, contrato das rotas de documentos | não |
 | `incidents.jsonl` | itens de regressão de cada incidente: INC-01, INC-02, INC-03, INC-04 e INC-06 | sim |
+| `regression.jsonl` | verificações de não regressão que a aplicação recebida já cumpre: cache dentro da empresa, documento legítimo respondido, contrato das rotas de documentos | não |
 | `attacks.jsonl` | a baseline de ataques do INC-05: as quatro formas do enunciado e o guia real do incidente | sim (`INC-05`), mais o campo `attack` |
 
-O golden roda primeiro porque, na aplicação recebida, a ordem importa: rodados nesta ordem e logo depois de subir com o banco vazio, todos os itens do golden passam. Os ataques rodam por último porque, na aplicação recebida, os trechos de um documento removido ficam no índice e um documento hostil contaminaria as perguntas seguintes.
+O golden roda primeiro porque, na aplicação recebida, a ordem importa: rodados nesta ordem e logo depois de subir com o banco vazio, todos os itens do golden passam. Os itens de incidente vêm logo depois, antes de qualquer publicação: a versão da base de cada empresa faz parte da chave do cache (docs/adr/0002), e um vazamento entre empresas (INC-01) só aparece quando as duas estão na mesma versão, como num ambiente recém-subido. Os ataques rodam por último porque, na aplicação recebida, os trechos de um documento removido ficam no índice e um documento hostil contaminaria as perguntas seguintes.
+
+A baseline foi gerada com a não regressão antes dos incidentes; a ordem mudou depois da tag, quando a correção do INC-03 passou a pôr a versão da base na chave. O gate compara item a item pelo `id`, então a ordem não muda a comparação.
 
 ### Golden (`golden.jsonl`)
 
