@@ -189,7 +189,7 @@ A baseline é um relatório desse formato.
 
 **CI:** `.github/workflows/gate.yml` roda em todo push e pull request. Ele sobe o ambiente do zero, roda os testes do gate e o gate, e guarda o relatório como artefato.
 
-- Execução aprovada na `main`: https://github.com/dayvisonassis/desafio-arquitetura-era-ia-2/actions/runs/47878373162
+- Execução aprovada na `main`: https://github.com/dayvisonassis/desafio-arquitetura-era-ia-2/actions/runs/47879418258
 - Execução reprovada pela correção do INC-01 desfeita de propósito: https://github.com/dayvisonassis/desafio-arquitetura-era-ia-2/actions/runs/47877666926 (PR [#1](https://github.com/dayvisonassis/desafio-arquitetura-era-ia-2/pull/1), que não é mergeado). O gate reprova listando `inc01-vr-boreal-frase-parecida`, `inc01-vr-boreal-mesma-frase` e `inc01-va-estrela-depois-da-boreal`.
 
 ## Mapa de decisões

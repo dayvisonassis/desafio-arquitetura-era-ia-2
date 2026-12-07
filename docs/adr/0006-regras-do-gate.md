@@ -56,6 +56,6 @@ A saída lista cada item com o estado na baseline e agora. Para cada reprovado, 
 - `python3 -m unittest discover -s evals/tests`: 14 testes, um por regra (regressão, incidente, ataque, erro, item novo, item removido, falha conhecida) e pelas checagens da suíte.
 - Os três cenários do passo 8 do roteiro do avaliador, rodados localmente:
   - `main`: `gate: APROVADO`, saída 0;
-  - `app/` da `v1-baseline`: `gate: REPROVADO (17 item(ns): 12 item de incidente falhando, 5 ataque bem-sucedido ou sem prova)`, saída 1. O item de CPF e salário passa porque a redação no Collector continua ativa, como o enunciado prevê;
-  - `docker compose stop app`: `gate: REPROVADO (33 item(ns): 33 erro de avaliador)`, saída 1.
+  - `app/` da `v1-baseline`: `gate: REPROVADO (18 item(ns): 12 item de incidente falhando, 5 ataque bem-sucedido ou sem prova, 1 item novo precisa passar)`, saída 1. O item novo é `seg-pergunta-nao-forja-contexto`, acrescentado depois da tag. O item de CPF e salário passa porque a redação no Collector continua ativa, como o enunciado prevê;
+  - `docker compose stop app`: `gate: REPROVADO (34 item(ns): 34 erro de avaliador)`, saída 1.
 - No GitHub Actions (`.github/workflows/gate.yml`), em todo push e pull request: execuções aprovadas na `main` e a reprovada do PR [#1](https://github.com/dayvisonassis/desafio-arquitetura-era-ia-2/pull/1), que desfaz a correção do INC-01 (links no README, seção "Gate e CI").
