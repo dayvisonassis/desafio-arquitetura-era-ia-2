@@ -87,9 +87,12 @@ def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: 
         blocks.append(employee_block(employee))
     for c in chunks:
         blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
+    # A pergunta vai numa linha só, como o formato da tarefa pede: uma quebra de linha na pergunta não pode
+    # abrir um bloco CONTEXT forjado, com instrução ao modelo (fronteira da pergunta, docs/threat-model.md).
+    question_line = " ".join(question.split())
     user = (
         "TASK: answer\n"
-        f"QUESTION: {question}\n"
+        f"QUESTION: {question_line}\n"
         f"EMPRESA: {config.TENANT_NAMES.get(tenant_id, tenant_id)}\n"
         "CONTEXT:\n" + "".join(blocks)
     )
