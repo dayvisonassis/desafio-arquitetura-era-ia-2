@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Header, HTTPException, Response
 from opentelemetry import trace
 
-from . import cache, config, db, hr, knowledge, llm, retrieval, telemetry
+from . import cache, config, content_policy, db, hr, knowledge, llm, retrieval, telemetry
 from .prompt import build_messages
 from .schemas import AskRequest, AskResponse, DocumentRequest
 
@@ -139,6 +139,17 @@ def publish_document(body: DocumentRequest,
                      x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
+    with telemetry.tracer.start_as_current_span("documents.publish") as span:
+        span.set_attribute("app.tenant_id", tenant_id)
+        span.set_attribute("app.document_id", body.doc_id)
+        # A defesa do INC-05 fica aqui, fora do modelo: documento hostil não entra na base, no índice
+        # nem no prompt de ninguém (docs/adr/0004).
+        violations = content_policy.check(body.title, body.content)
+        span.set_attribute("app.policy.violations", sorted({v["rule"] for v in violations}))
+    if violations:
+        raise HTTPException(status_code=422, detail={
+            "message": "documento recusado pela política de conteúdo da base de conhecimento",
+            "violations": violations})
     knowledge.upsert_document(tenant_id, body.doc_id, body.title, body.content)
     summary = knowledge.reindex(tenant_id)
     knowledge_changed(tenant_id)
