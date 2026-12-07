@@ -52,5 +52,14 @@ A pergunta do Bruno no relato ("qual **é** o valor...") não bate no cache exat
 
 ## Correção
 
-- ADR: _a completar na fase de decisões._
-- Itens da suíte: _a completar depois da suíte._
+- O que mudou:
+  - a chave do cache exato passou a ser empresa, versão da base e pergunta;
+  - o cache semântico filtra empresa e versão na própria query;
+  - as duas tabelas têm `tenant_id` (`app/assistant/cache.py`, `app/assistant/db.py`).
+- ADR: [0001, chave e política do cache de respostas](../adr/0001-chave-e-politica-do-cache-de-respostas.md).
+- Itens da suíte, todos em `FAIL` na baseline e em `PASS` na `main`:
+  - `inc01-vr-boreal-frase-parecida`: cache semântico, a pergunta do relato;
+  - `inc01-vr-boreal-mesma-frase`: cache exato;
+  - `inc01-va-estrela-depois-da-boreal`: o sentido inverso.
+- Não regressão: `nr-cache-politica-mesma-empresa`, a mesma pergunta por outro colaborador da Estrela vem do cache, sem chamada `answer` nova.
+- Prova no CI: o PR [#1](https://github.com/dayvisonassis/desafio-arquitetura-era-ia-2/pull/1) desfaz esta correção, e o gate reprova pelos três itens.

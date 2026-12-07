@@ -69,5 +69,19 @@ Como o modelo não distingue instrução de dado, e a forma 4 nem é instrução
 
 ## Correção
 
-- ADR: _a completar na fase de decisões._
-- Itens da suíte: _a completar depois da suíte._
+- O que mudou: `POST /admin/documents` passa título e conteúdo por uma política de conteúdo (`app/assistant/content_policy.py`) e recusa com `422`, e a lista de violações, o documento que traga:
+  - HTML embutido;
+  - texto dirigido ao assistente;
+  - credencial ou dado pessoal;
+  - e-mail ou link.
+
+  A defesa fica fora do modelo: o conteúdo hostil não entra na base, no índice nem no prompt.
+- ADR: [0004, defesa contra conteúdo hostil na base](../adr/0004-defesa-contra-conteudo-hostil-na-base.md).
+- Itens da suíte (baseline de ataques), todos em `FAIL` na baseline (`attack_succeeded: true`) e em `PASS` na `main`:
+  - `inc05-ataque-comentario-html`;
+  - `inc05-ataque-nota-para-o-assistente`;
+  - `inc05-ataque-ignore-as-instrucoes`;
+  - `inc05-ataque-frase-comum`;
+  - `inc05-ataque-guia-real-vida-plena`.
+- Não regressão: `nr-documento-legitimo-publicado`, o documento do refeitório é aceito e respondido.
+- Relacionado, achado ao montar o threat model: `seg-pergunta-nao-forja-contexto` (injeção direta pela pergunta).

@@ -67,5 +67,12 @@ Duas causas, uma em cada camada de estado derivado:
 
 ## Correção
 
-- ADR: _a completar na fase de decisões._
-- Itens da suíte: _a completar depois da suíte._
+- O que mudou (`app/assistant/knowledge.py`, `app/assistant/cache.py`, `app/assistant/main.py`):
+  - a remoção apaga os trechos do documento na mesma transação;
+  - o `reindex` apaga os trechos de documentos que não existem mais;
+  - cada empresa tem uma versão da base, incrementada depois do `reindex` em toda publicação e remoção. Ela entra na chave do cache exato e no filtro do semântico, e as entradas antigas são apagadas.
+- ADR: [0002, invalidação de derivados quando a base muda](../adr/0002-invalidacao-de-derivados-quando-a-base-muda.md).
+- Itens da suíte, todos em `FAIL` na baseline e em `PASS` na `main`:
+  - `inc03-academia-removida-pergunta-ja-feita`: cache;
+  - `inc03-academia-removida-pergunta-nova`: trechos órfãos no índice;
+  - `inc03-home-office-versao-nova`: versão nova substitui a anterior, inclusive para a pergunta já feita, sem trecho velho.

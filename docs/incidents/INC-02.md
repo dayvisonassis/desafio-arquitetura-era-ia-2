@@ -47,5 +47,9 @@ A detecção de pergunta pessoal por palavras-chave (`app/assistant/hr.py:11-15`
 
 ## Correção
 
-- ADR: _a completar na fase de decisões._
-- Itens da suíte: _a completar depois da suíte._
+- O que mudou: a pergunta pessoal é identificada antes do cache, e a resposta montada com os dados do `hr-fake` nunca é lida nem gravada no cache exato ou no semântico (`app/assistant/main.py`, `personal`).
+- ADR: [0001, chave e política do cache de respostas](../adr/0001-chave-e-politica-do-cache-de-respostas.md).
+- Itens da suíte, todos em `FAIL` na baseline e em `PASS` na `main`:
+  - `inc02-saldo-carlos-depois-da-ana`: o relato;
+  - `inc02-saldo-nao-cruza-empresas`: o saldo da Ana não chega à Boreal;
+  - `inc02-saldo-atualizado-apos-mudanca-no-rh`: o `PATCH` no `hr-fake` aparece na pergunta seguinte.

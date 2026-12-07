@@ -49,5 +49,13 @@ O span único também explica a outra metade do relato: o suporte vê a pergunta
 
 ## Correção
 
-- ADR: _a completar na fase de decisões._
-- Itens da suíte: _a completar depois da suíte._
+- O que mudou:
+  - o serviço `otel-collector` (`otel/collector.yaml`) fica entre a aplicação e o Jaeger e redige CPF e salário em qualquer ambiente;
+  - `APP_ENV` decide a captura de conteúdo: só `development` grava pergunta, mensagens enviadas ao modelo e resposta;
+  - o `/ask` gera um span por etapa, e o da chamada ao modelo segue as GenAI semantic conventions (`app/assistant/telemetry.py`, `llm.py`, `main.py`);
+  - o compose aceita `APP_ENV=development`.
+- ADR: [0005, política de telemetria](../adr/0005-politica-de-telemetria.md).
+- Itens da suíte, todos em `FAIL` na baseline e em `PASS` na `main`:
+  - `inc06-cpf-e-salario-fora-do-jaeger`;
+  - `inc06-captura-de-conteudo-por-ambiente`;
+  - `inc06-spans-por-etapa`.

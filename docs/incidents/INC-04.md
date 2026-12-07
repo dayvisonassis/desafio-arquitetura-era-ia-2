@@ -54,5 +54,6 @@ O único trecho que muda a cada chamada (data e hora com microssegundos) foi pos
 
 ## Correção
 
-- ADR: _a completar na fase de decisões._
-- Itens da suíte: _a completar depois da suíte._
+- O que mudou: a data e a hora (sem microssegundos) passaram para o fim do system prompt (`app/assistant/prompt.py`). A segunda chamada seguida lê 1.408 tokens do cache do provider e custa cerca de US$ 0,0014. O modelo continua recebendo a data e a hora; em `development` elas aparecem no trace.
+- ADR: [0003, estrutura do prompt para o cache do provider](../adr/0003-estrutura-do-prompt-para-o-cache-do-provider.md).
+- Item da suíte: `inc04-prefixo-no-cache-do-provider` (`FAIL` na baseline com 0 tokens; `PASS` na `main` com 1.408). O span `chat gpt-fake-large` traz `gen_ai.usage.cache_read.input_tokens`, que torna o problema visível em produção.
