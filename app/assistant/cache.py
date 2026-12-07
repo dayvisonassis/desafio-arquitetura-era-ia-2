@@ -17,14 +17,13 @@ def normalize(question: str) -> str:
 
 
 def exact_key(tenant_id: str, generation: int, question: str) -> str:
-    return hashlib.sha256(f"{tenant_id}\n{generation}\n{normalize(question)}".encode()).hexdigest()
+    return hashlib.sha256(f"{generation}\n{normalize(question)}".encode()).hexdigest()
 
 
 def get_exact(tenant_id: str, generation: int, question: str) -> dict | None:
     with db.connect() as conn:
-        row = conn.execute("SELECT response FROM answer_cache WHERE cache_key = %s AND tenant_id = %s "
-                           "AND generation = %s",
-                           (exact_key(tenant_id, generation, question), tenant_id, generation)).fetchone()
+        row = conn.execute("SELECT response FROM answer_cache WHERE cache_key = %s AND generation = %s",
+                           (exact_key(tenant_id, generation, question), generation)).fetchone()
     return row[0] if row else None
 
 
@@ -43,8 +42,8 @@ def get_semantic(tenant_id: str, generation: int, embedding: list[float]) -> tup
     with db.connect() as conn:
         row = conn.execute(
             "SELECT response, 1 - (embedding <=> %s::vector) AS similarity FROM semantic_cache "
-            "WHERE tenant_id = %s AND generation = %s ORDER BY embedding <=> %s::vector LIMIT 1",
-            (vector, tenant_id, generation, vector),
+            "WHERE generation = %s ORDER BY embedding <=> %s::vector LIMIT 1",
+            (vector, generation, vector),
         ).fetchone()
     if row and row[1] >= config.SEMANTIC_CACHE_THRESHOLD:
         return row[0], float(row[1])
