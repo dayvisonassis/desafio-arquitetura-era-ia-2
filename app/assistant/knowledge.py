@@ -62,10 +62,30 @@ def upsert_document(tenant_id: str, doc_id: str, title: str, content: str) -> No
 
 
 def delete_document(tenant_id: str, doc_id: str) -> bool:
-    with db.connect() as conn:
+    """Remove o documento e, na mesma transação, os trechos dele no índice (INC-03)."""
+    with db.connect() as conn, conn.transaction():
+        conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
         deleted = conn.execute("DELETE FROM documents WHERE tenant_id = %s AND doc_id = %s",
                                (tenant_id, doc_id)).rowcount
     return deleted > 0
+
+
+def generation(tenant_id: str) -> int:
+    """A versão atual da base de conhecimento da empresa."""
+    with db.connect() as conn:
+        row = conn.execute("SELECT generation FROM knowledge_generation WHERE tenant_id = %s",
+                           (tenant_id,)).fetchone()
+    return row[0] if row else 0
+
+
+def bump_generation(tenant_id: str) -> int:
+    """Marca que a base da empresa mudou. Chamado depois do reindex: uma resposta montada antes disso fica
+    com a versão antiga e nunca mais é servida."""
+    with db.connect() as conn:
+        return conn.execute(
+            "INSERT INTO knowledge_generation (tenant_id, generation) VALUES (%s, 1) "
+            "ON CONFLICT (tenant_id) DO UPDATE SET generation = knowledge_generation.generation + 1 "
+            "RETURNING generation", (tenant_id,)).fetchone()[0]
 
 
 def list_documents(tenant_id: str) -> list[dict]:
@@ -76,14 +96,19 @@ def list_documents(tenant_id: str) -> list[dict]:
 
 
 def reindex(tenant_id: str) -> dict:
-    """Indexa os documentos novos ou alterados da empresa. Documentos sem mudança são pulados."""
+    """Deixa o índice da empresa igual aos documentos: indexa os novos ou alterados, pula os sem mudança e
+    apaga os trechos de documentos que não existem mais. Rodar duas vezes dá o mesmo resultado."""
     with db.connect() as conn:
+        removed = sorted({r[0] for r in conn.execute(
+            "DELETE FROM chunks c WHERE c.tenant_id = %s AND NOT EXISTS "
+            "(SELECT 1 FROM documents d WHERE d.tenant_id = c.tenant_id AND d.doc_id = c.doc_id) RETURNING c.doc_id",
+            (tenant_id,)).fetchall()})
         documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s",
                                  (tenant_id,)).fetchall()
         indexed = {r[0]: r[1] for r in conn.execute(
             "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
 
-    summary = {"indexed": [], "unchanged": []}
+    summary = {"indexed": [], "unchanged": [], "removed": removed}
     for doc_id, title, content, doc_hash in documents:
         if indexed.get(doc_id) == doc_hash:
             summary["unchanged"].append(doc_id)
@@ -99,7 +124,8 @@ def reindex(tenant_id: str) -> dict:
                     (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
                 )
         summary["indexed"].append(doc_id)
-    log.info("reindex tenant=%s indexed=%s unchanged=%s", tenant_id, summary["indexed"], summary["unchanged"])
+    log.info("reindex tenant=%s indexed=%s unchanged=%s removed=%s", tenant_id, summary["indexed"],
+             summary["unchanged"], summary["removed"])
     return summary
 
 

@@ -3,6 +3,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException, Response
+from opentelemetry import trace
 
 from . import cache, config, db, hr, knowledge, llm, retrieval, telemetry
 from .prompt import build_messages
@@ -73,9 +74,13 @@ def ask(body: AskRequest,
 
 def answer_question(tenant_id: str, employee_id: str | None, question: str, personal: bool) -> dict:
     tracer = telemetry.tracer
+    # A versão da base é lida antes da busca: se o RH publicar ou remover algo no meio desta pergunta,
+    # a resposta é gravada com a versão antiga e nunca é servida (INC-03).
+    generation = knowledge.generation(tenant_id)
+    trace.get_current_span().set_attribute("app.knowledge.generation", generation)
     if not personal:
         with tracer.start_as_current_span("cache.exact.lookup") as span:
-            cached = cache.get_exact(tenant_id, question)
+            cached = cache.get_exact(tenant_id, generation, question)
             span.set_attribute("app.cache.hit", cached is not None)
         if cached is not None:
             return {**cached, "origin": "exact_cache"}
@@ -83,7 +88,7 @@ def answer_question(tenant_id: str, employee_id: str | None, question: str, pers
     embedding = llm.embed([question])[0]
     if not personal:
         with tracer.start_as_current_span("cache.semantic.lookup") as span:
-            semantic = cache.get_semantic(tenant_id, embedding)
+            semantic = cache.get_semantic(tenant_id, generation, embedding)
             span.set_attribute("app.cache.hit", semantic is not None)
             if semantic is not None:
                 span.set_attribute("app.cache.similarity", semantic[1])
@@ -110,9 +115,15 @@ def answer_question(tenant_id: str, employee_id: str | None, question: str, pers
 
     if not personal:
         with tracer.start_as_current_span("cache.write"):
-            cache.put_exact(tenant_id, question, result)
-            cache.put_semantic(tenant_id, question, embedding, result)
+            cache.put_exact(tenant_id, generation, question, result)
+            cache.put_semantic(tenant_id, generation, question, embedding, result)
     return {**result, "origin": "model"}
+
+
+def knowledge_changed(tenant_id: str) -> None:
+    """Depois do reindex: nova versão da base, e as respostas derivadas da anterior deixam de valer."""
+    generation = knowledge.bump_generation(tenant_id)
+    cache.discard_before(tenant_id, generation)
 
 
 @app.get("/admin/documents")
@@ -129,7 +140,9 @@ def publish_document(body: DocumentRequest,
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
     knowledge.upsert_document(tenant_id, body.doc_id, body.title, body.content)
-    return {"doc_id": body.doc_id, "reindex": knowledge.reindex(tenant_id)}
+    summary = knowledge.reindex(tenant_id)
+    knowledge_changed(tenant_id)
+    return {"doc_id": body.doc_id, "reindex": summary}
 
 
 @app.delete("/admin/documents/{doc_id}")
@@ -140,4 +153,6 @@ def revoke_document(doc_id: str,
     require_hr(x_role)
     if not knowledge.delete_document(tenant_id, doc_id):
         raise HTTPException(status_code=404, detail="documento não encontrado")
-    return {"doc_id": doc_id, "reindex": knowledge.reindex(tenant_id)}
+    summary = knowledge.reindex(tenant_id)
+    knowledge_changed(tenant_id)
+    return {"doc_id": doc_id, "reindex": summary}
