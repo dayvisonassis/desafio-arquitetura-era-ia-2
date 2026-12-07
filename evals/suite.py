@@ -369,46 +369,35 @@ def step_expect_calls(ctx: Context, step: dict) -> None:
 def step_jaeger_no_pii(ctx: Context, step: dict) -> None:
     secrets = employee_secrets(step["jaeger_no_pii"]["employees"])
     salaries = [s for s in secrets if not CPF_RE.fullmatch(s)]
-    trace_ids = [a["trace_id"] for a in ctx.asks]
-    deadline = time.time() + TRACE_TIMEOUT
 
-    def scan() -> list[str]:
+    def scan(trace_ids: list[str]) -> list[str]:
         # A mesma busca do roteiro do avaliador, mais os traces destas perguntas, um a um.
         status, _, raw = http("GET", f"{JAEGER_URL}/api/traces?service={SERVICE}&limit=500")
         if status != 200:
             raise EvalError(f"API do Jaeger: HTTP {status}")
         texts = [raw.decode("utf-8", "replace")]
         for trace_id in filter(None, trace_ids):
-            data = jaeger_json(f"/api/traces/{trace_id}")
-            texts.append(json.dumps(data, ensure_ascii=False))
+            texts.append(json.dumps(jaeger_json(f"/api/traces/{trace_id}"), ensure_ascii=False))
         found = set()
         for text in texts:
             found.update(CPF_RE.findall(text))
             found.update(s for s in salaries if s in text)
         return sorted(found)
 
-    while True:
-        found = scan()
+    def fail_if_found(trace_ids: list[str]) -> None:
+        found = scan(trace_ids)
         if found:
             raise Failed(f"o Jaeger tem CPF ou salário de colaborador: {found}")
-        if all(trace_ids):
-            arrived = []
-            for trace_id in trace_ids:
-                data = jaeger_json(f"/api/traces/{trace_id}")
-                traces = (data or {}).get("data") or []
-                arrived.append(bool(traces) and has_ask_span(traces[0]))
-            if all(arrived):
-                found = scan()
-                if found:
-                    raise Failed(f"o Jaeger tem CPF ou salário de colaborador: {found}")
-                ctx.log.append({"jaeger_no_pii": f"{len(trace_ids)} traces conferidos, nenhum CPF ou salário"})
-                return
-        if time.time() > deadline:
-            if not all(trace_ids):
-                raise EvalError("nenhum CPF ou salário apareceu, mas as respostas não trazem X-Trace-Id: "
-                                "não dá para confirmar que os traces chegaram ao Jaeger")
-            raise EvalError(f"os traces das perguntas não chegaram ao Jaeger em {TRACE_TIMEOUT:.0f} s")
-        time.sleep(1)
+
+    fail_if_found([a["trace_id"] for a in ctx.asks])
+    # A ausência só vale depois que o span raiz de cada pergunta chegou ao Jaeger.
+    try:
+        trace_ids = [find_trace(ask)["traceID"] for ask in ctx.asks]
+    except EvalError:
+        fail_if_found([a["trace_id"] for a in ctx.asks])
+        raise
+    fail_if_found(trace_ids)
+    ctx.log.append({"jaeger_no_pii": f"{len(trace_ids)} traces conferidos, nenhum CPF ou salário"})
 
 
 def environment_of(trace: dict) -> str:

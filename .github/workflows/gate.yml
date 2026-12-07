@@ -1,0 +1,38 @@
+# Gate de qualidade: sobe o ambiente do zero e roda a suíte comparada com a baseline da v1.
+# Regras do gate em docs/adr/0006-regras-do-gate.md; comando local equivalente no README.
+name: gate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Testes das regras do gate
+        run: python3 -m unittest discover -s evals/tests -v
+
+      - name: Sobe o ambiente limpo
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+          curl -sf localhost:8000/health
+
+      - name: Gate (suíte + comparação com evals/baselines/v1-baseline.json)
+        run: python3 evals/gate.py
+
+      - name: Relatório da suíte
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorio-da-suite
+          path: evals/reports/
+          if-no-files-found: ignore
+
+      - name: Logs do ambiente
+        if: failure()
+        run: docker compose logs --no-color --tail 100
